@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Tool caches
+.mypy_cache/
+.ruff_cache/
+
+# Environment files
+.env*
+!.env.example
+
+# macOS
+.DS_Store

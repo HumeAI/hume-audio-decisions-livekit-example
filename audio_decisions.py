@@ -87,14 +87,10 @@ class AudioDecisions:
                     self._recent_audio.popleft()
                 yield frame
         finally:
-            if self._request:
-                self._request.cancel()
+            self._drop_request()
 
     async def reading(self) -> str:
-        """Returns the answers about the caller's turn as one line for the LLM.
-
-        Waits for a request that is still running, which gives up at the wait limit.
-        """
+        """Waits for a running request, which gives up at the wait limit."""
         request, self._request = self._request, None
         # The next clip must not join speech from before and after the agent's reply.
         self._turn_started_at = None
@@ -117,9 +113,9 @@ class AudioDecisions:
         if sum(frame.duration for frame in clip) < MIN_CLIP_SECONDS:
             return
 
-        # The newest clip covers the turn so far, so it replaces a running request.
-        if self._request:
-            self._request.cancel()
+        # The newest clip holds the latest speech of the turn, so it replaces a running
+        # request.
+        self._drop_request()
         # The wait limit counts from when the caller stopped.
         timeout = self._wait_limit - (time.time() - happened_at)
         self._request = asyncio.create_task(self._ask(clip, timeout=max(timeout, 0.0)))
@@ -129,12 +125,11 @@ class AudioDecisions:
             self._turn_transcribed = True
 
     def _on_agent_state_changed(self, event: AgentStateChangedEvent) -> None:
-        # While the agent can't be interrupted, such as during its first 3 seconds of
-        # speech in a session while echo cancellation warms up, LiveKit by default sends
-        # speech-to-text silence in place of the caller's audio. Speech then gets no
-        # transcript and never becomes a turn, so it must not start the next clip, and
-        # its answer belongs to no turn. A caller still speaking when the agent stops,
-        # or whose words were transcribed, is taking a turn, which keeps its start.
+        # While the agent can't be interrupted, as in its first 3 seconds of speech in a
+        # session while echo cancellation warms up, LiveKit by default sends
+        # speech-to-text silence in place of the caller's audio. That speech never
+        # becomes a turn, so its start and its request are dropped. A caller still
+        # speaking, or whose words were transcribed, is taking a turn.
         if (
             event.old_state != "speaking"
             or self._session.user_state == "speaking"
@@ -142,6 +137,9 @@ class AudioDecisions:
         ):
             return
         self._turn_started_at = None
+        self._drop_request()
+
+    def _drop_request(self) -> None:
         if self._request:
             self._request.cancel()
             self._request = None
@@ -161,18 +159,20 @@ class AudioDecisions:
             )
             return NO_READING
         except APIStatusError as error:
-            # The message has the HTTP status and Hume's explanation.
+            # The message has the HTTP status and Hume's explanation, without the body
+            # that the full error repeats.
             logger.error("%s", error.message)
             return NO_READING
         except APIError as error:
+            # The full error names the cause, such as a failed DNS lookup.
             logger.error("%s", error)
             return NO_READING
         for name, reason in response.errors.items():
             logger.warning("Hume gave no answer for %s: %s", name, reason)
-        return format_reading(response.results)
+        return _format_reading(response.results)
 
 
-def format_reading(results: Mapping[str, llm.DecisionResult]) -> str:
+def _format_reading(results: Mapping[str, llm.DecisionResult]) -> str:
     """Formats results as `([frustration value=0.82],[speakers one=0.97, two=0.02])`.
 
     A probability is the estimated share of raters who would say yes. A choice is its
@@ -185,11 +185,12 @@ def format_reading(results: Mapping[str, llm.DecisionResult]) -> str:
             signals.append(f"[{name} value={result.value:.2f}]")
         elif isinstance(result, llm.ScoreResult):
             signals.append(f"[{name} value={result.value:.1f}]")
-        # Hume gives a probability for every option of a choice.
+        # Hume gives a probability for every option of a choice, though LiveKit's type
+        # allows `None`.
         elif result.probabilities:
             likeliest = sorted(
                 result.probabilities.items(), key=lambda item: item[1], reverse=True
             )[:2]
             options = ", ".join(f"{option}={share:.2f}" for option, share in likeliest)
             signals.append(f"[{name} {options}]")
-    return f"({','.join(signals)})"
+    return f"({','.join(signals)})" if signals else NO_READING

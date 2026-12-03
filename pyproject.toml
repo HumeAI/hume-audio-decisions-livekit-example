@@ -1,12 +1,13 @@
 [project]
 name = "hume-audio-decisions-livekit-example"
 version = "0.1.0"
-description = "A LiveKit voice agent that you talk to from the terminal."
+description = "A LiveKit voice agent that asks the Hume Audio Decisions API questions about how the user sounds."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10,<3.15"
 dependencies = [
-    "livekit-agents[openai]>=1.9.0",
+    "livekit-agents>=1.9.1",
+    "livekit-plugins-hume>=1.9.1",
     "python-dotenv>=1.2.4",
 ]
 

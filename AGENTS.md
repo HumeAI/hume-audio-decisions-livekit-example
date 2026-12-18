@@ -2,7 +2,7 @@
 
 Before writing code that calls the Audio Decisions API, read https://dev.hume.ai/audio-decisions/docs/for-coding-agents.md. For any other Audio Decisions page, find it in https://dev.hume.ai/audio-decisions/llms.txt and fetch its Markdown by adding .md to the page URL. The LiveKit integration is described at https://dev.hume.ai/audio-decisions/docs/integrations/livekit.md. For a LiveKit Agents page, find it in https://docs.livekit.io/llms.txt and fetch its Markdown the same way.
 
-`audio_decisions.py` is the plugin that sends the caller's audio to the Audio Decisions API with `hume.DecisionModel` from `livekit-plugins-hume`, and `agent.py` is the voice agent that uses it.
+`audio_decisions.py` is the plugin that sends the user's audio to the Audio Decisions API with `hume.DecisionModel` from `livekit-plugins-hume`, and `agent.py` is the voice agent that uses it.
 
 ## Commands
 

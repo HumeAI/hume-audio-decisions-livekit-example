@@ -96,7 +96,7 @@ async def entrypoint(ctx: JobContext) -> None:
         ),
         turn_handling=TurnHandlingOptions(
             turn_detection=inference.TurnDetector(),
-            # A preemptive reply starts before the reading is in the caller's message,
+            # A preemptive reply starts before the reading is in the user's message,
             # and LiveKit discards it when the message changes.
             preemptive_generation={"enabled": False},
         ),

@@ -1,9 +1,9 @@
 """Hume Audio Decisions for a LiveKit agent.
 
-The agent passes the caller's audio through `AudioDecisions.listen`, which keeps the
-last few seconds of it. Each time the caller stops speaking, `AudioDecisions` sends
-Hume a clip through LiveKit's Hume plugin. When the caller's turn ends, the agent
-awaits `AudioDecisions.reading` and puts the answers at the head of the caller's
+The agent passes the user's audio through `AudioDecisions.listen`, which keeps the
+last few seconds of it. Each time the user stops speaking, `AudioDecisions` sends
+Hume a clip through LiveKit's Hume plugin. When the user's turn ends, the agent
+awaits `AudioDecisions.reading` and puts the answers at the head of the user's
 message.
 """
 
@@ -35,21 +35,21 @@ NO_READING = "(no reading)"
 # Hume rejects audio shorter than this.
 MIN_CLIP_SECONDS = 1.0
 
-# A clip starts this long before the caller's first speech of the turn, so that a
+# A clip starts this long before the user's first speech of the turn, so that a
 # short reply still reaches the minimum.
 LEAD_IN_SECONDS = 0.5
 
 
 class AudioDecisions:
-    """Asks Hume how the caller sounded on each turn.
+    """Asks Hume how the user sounded on each turn.
 
     Args:
-        session: The session the caller speaks in.
+        session: The session the user speaks in.
         decisions: The decisions to ask for, keyed by the name each has in the
             reading.
         clip_seconds: The most audio a clip holds, counted back from when the
-            caller stops speaking.
-        wait_limit: How long after the caller stops speaking the reply waits for
+            user stops speaking.
+        wait_limit: How long after the user stops speaking the reply waits for
             the answers.
     """
 
@@ -78,7 +78,7 @@ class AudioDecisions:
     async def listen(
         self, audio: AsyncIterable[rtc.AudioFrame]
     ) -> AsyncIterator[rtc.AudioFrame]:
-        """Yields the caller's audio unchanged, and keeps the last few seconds of it."""
+        """Yields the user's audio unchanged, and keeps the last few seconds of it."""
         try:
             async for frame in audio:
                 now = time.time()
@@ -116,7 +116,7 @@ class AudioDecisions:
         # The newest clip holds the latest speech of the turn, so it replaces a running
         # request.
         self._drop_request()
-        # The wait limit counts from when the caller stopped.
+        # The wait limit counts from when the user stopped.
         timeout = self._wait_limit - (time.time() - happened_at)
         self._request = asyncio.create_task(self._ask(clip, timeout=max(timeout, 0.0)))
 
@@ -127,8 +127,8 @@ class AudioDecisions:
     def _on_agent_state_changed(self, event: AgentStateChangedEvent) -> None:
         # While the agent can't be interrupted, as in its first 3 seconds of speech in a
         # session while echo cancellation warms up, LiveKit by default sends
-        # speech-to-text silence in place of the caller's audio. That speech never
-        # becomes a turn, so its start and its request are dropped. A caller still
+        # speech-to-text silence in place of the user's audio. That speech never
+        # becomes a turn, so its start and its request are dropped. A user still
         # speaking, or whose words were transcribed, is taking a turn.
         if (
             event.old_state != "speaking"
@@ -154,7 +154,7 @@ class AudioDecisions:
             )
         except APITimeoutError:
             logger.warning(
-                "Hume did not answer within %.1f seconds of the caller stopping",
+                "Hume did not answer within %.1f seconds of the user stopping",
                 self._wait_limit,
             )
             return NO_READING
